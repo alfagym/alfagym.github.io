@@ -62,7 +62,7 @@ import AccountModal from './components/AccountModal';
 import './App.css';
 
 /* global __BUILD_TIMESTAMP__ */
-const FALLBACK_TIMESTAMP = '1:33 PM - 12/22/2026';
+const FALLBACK_TIMESTAMP = '1:36 PM - 12/22/2026';
 const BUILD_TIMESTAMP =
   typeof __BUILD_TIMESTAMP__ !== 'undefined'
     ? __BUILD_TIMESTAMP__
@@ -528,7 +528,6 @@ function loadUserActiveWorkout(userKey) {
                   { type: 'normal', weight: 0, reps: 8, rpe: 9 },
                 ];
           const liveGluteBridge = {
-            _uid: createExerciseUid(),
             exerciseId: 'hevy-cda23948',
             restSeconds: templateEx?.restSeconds || 45,
             supersetGroup: null,

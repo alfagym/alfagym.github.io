@@ -62,7 +62,7 @@ import AccountModal from './components/AccountModal';
 import './App.css';
 
 /* global __BUILD_TIMESTAMP__ */
-const FALLBACK_TIMESTAMP = '1:29 PM - 12/22/2026';
+const FALLBACK_TIMESTAMP = '1:33 PM - 12/22/2026';
 const BUILD_TIMESTAMP =
   typeof __BUILD_TIMESTAMP__ !== 'undefined'
     ? __BUILD_TIMESTAMP__
@@ -239,13 +239,15 @@ function loadUserRoutines(userKey) {
         (r) => r && r.id === 'routine-hevy-c9Hs8il7QDL'
       );
       if (absIdx < 0) {
-        absIdx = list.findIndex(
-          (r) =>
-            r &&
-            /^\s*(\d+\s*[-.)]?\s*)?(abs|abdom|core)\b/i.test(
-              String(r.name || '')
+        absIdx = list.findIndex((r) => {
+          const nm = String(r?.name || '');
+          return (
+            /\b(abs|abdom|core)\b/i.test(nm) &&
+            !/quad|hamstring|calves|adductor|abductor|leg|pierna|chest|back|pecho|espalda/i.test(
+              nm
             )
-        );
+          );
+        });
       }
       if (absIdx < 0) {
         localStorage.setItem(migKey, '1');
@@ -471,6 +473,119 @@ function loadUserCustomExercises(userKey) {
 }
 
 function loadUserActiveWorkout(userKey) {
+  const migrateActiveGluteBridgeOnce = (wk) => {
+    if (!wk || !Array.isArray(wk.exercises)) return wk;
+    try {
+      const activeMigKey = `alfa_gym_mig_active_glute_bridge_to_abs_v1_${userKey}`;
+      if (localStorage.getItem(activeMigKey)) return wk;
+
+      const wkName = String(wk.name || '');
+      const isAbsWorkout =
+        wk.routineId === 'routine-hevy-c9Hs8il7QDL' ||
+        (/\b(abs|abdom|core)\b/i.test(wkName) &&
+          !/quad|hamstring|calves|adductor|abductor|leg|pierna|chest|back|pecho|espalda/i.test(
+            wkName
+          ));
+
+      if (isAbsWorkout) {
+        const hasGluteBridge = wk.exercises.some(
+          (ex) => ex && ex.exerciseId === 'hevy-cda23948'
+        );
+        if (!hasGluteBridge) {
+          let templateEx = null;
+          try {
+            const savedRoutinesRaw = localStorage.getItem(
+              `alfa_gym_routines_${userKey}`
+            );
+            const savedRoutines = savedRoutinesRaw
+              ? JSON.parse(savedRoutinesRaw)
+              : [];
+            const absRoutine = Array.isArray(savedRoutines)
+              ? savedRoutines.find((r) => r && r.id === 'routine-hevy-c9Hs8il7QDL')
+              : null;
+            templateEx =
+              absRoutine?.exercises?.find(
+                (ex) => ex && ex.exerciseId === 'hevy-cda23948'
+              ) || null;
+          } catch {
+            // fallback to DEFAULT_ROUTINES below
+          }
+          if (!templateEx) {
+            const defaultAbs = DEFAULT_ROUTINES.find(
+              (dr) => dr.id === 'routine-hevy-c9Hs8il7QDL'
+            );
+            templateEx =
+              defaultAbs?.exercises?.find(
+                (ex) => ex && ex.exerciseId === 'hevy-cda23948'
+              ) || null;
+          }
+          const srcSets =
+            Array.isArray(templateEx?.sets) && templateEx.sets.length > 0
+              ? templateEx.sets
+              : [
+                  { type: 'normal', weight: 0, reps: 8, rpe: 8 },
+                  { type: 'normal', weight: 0, reps: 8, rpe: 8.5 },
+                  { type: 'normal', weight: 0, reps: 8, rpe: 9 },
+                ];
+          const liveGluteBridge = {
+            _uid: createExerciseUid(),
+            exerciseId: 'hevy-cda23948',
+            restSeconds: templateEx?.restSeconds || 45,
+            supersetGroup: null,
+            note: templateEx?.note ?? 'Weight Ball 30',
+            sets: srcSets.map((s, idx) => ({
+              id: `s-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 5)}`,
+              type: s.type || 'normal',
+              weight: s.weight ?? 0,
+              reps: s.reps ?? 8,
+              rpe: s.rpe || 8,
+              completed: false,
+              isPR: false,
+            })),
+          };
+          const updatedWk = {
+            ...wk,
+            exercises: ensureExercisesUids([...wk.exercises, liveGluteBridge]),
+          };
+          localStorage.setItem(
+            `alfa_gym_active_workout_${userKey}`,
+            JSON.stringify(updatedWk)
+          );
+          localStorage.setItem(activeMigKey, '1');
+          return updatedWk;
+        }
+        localStorage.setItem(activeMigKey, '1');
+        return wk;
+      }
+
+      if (wk.routineId === 'routine-hevy-dFkFaPdj9eE') {
+        const gbEx = wk.exercises.find(
+          (ex) => ex && ex.exerciseId === 'hevy-cda23948'
+        );
+        const anyCompleted = Array.isArray(gbEx?.sets)
+          ? gbEx.sets.some((s) => s?.completed)
+          : false;
+        if (gbEx && !anyCompleted) {
+          const updatedWk = {
+            ...wk,
+            exercises: wk.exercises.filter(
+              (ex) => !ex || ex.exerciseId !== 'hevy-cda23948'
+            ),
+          };
+          localStorage.setItem(
+            `alfa_gym_active_workout_${userKey}`,
+            JSON.stringify(updatedWk)
+          );
+          localStorage.setItem(activeMigKey, '1');
+          return updatedWk;
+        }
+      }
+    } catch {
+      // ignore migration errors
+    }
+    return wk;
+  };
+
   try {
     const userSaved = localStorage.getItem(
       `alfa_gym_active_workout_${userKey}`
@@ -478,7 +593,10 @@ function loadUserActiveWorkout(userKey) {
     if (userSaved) {
       const parsed = JSON.parse(userSaved);
       return parsed
-        ? { ...parsed, exercises: ensureExercisesUids(parsed.exercises) }
+        ? migrateActiveGluteBridgeOnce({
+            ...parsed,
+            exercises: ensureExercisesUids(parsed.exercises),
+          })
         : null;
     }
     if (userKey === 'raydel') {
@@ -486,10 +604,10 @@ function loadUserActiveWorkout(userKey) {
       if (legacy) {
         const parsedLegacy = JSON.parse(legacy);
         return parsedLegacy
-          ? {
+          ? migrateActiveGluteBridgeOnce({
               ...parsedLegacy,
               exercises: ensureExercisesUids(parsedLegacy.exercises),
-            }
+            })
           : null;
       }
     }
@@ -744,6 +862,7 @@ export default function App() {
         'alfa_gym_rest_timer_',
         'alfa_gym_cycle_seeded_v1_',
         'alfa_gym_mig_glute_bridge_to_abs_v1_',
+        'alfa_gym_mig_active_glute_bridge_to_abs_v1_',
       ];
       for (const prefix of prefixes) {
         const val = localStorage.getItem(`${prefix}${oldKey}`);

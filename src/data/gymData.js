@@ -2154,7 +2154,7 @@ export const DEFAULT_ROUTINES = [
     id: "routine-hevy-dFkFaPdj9eE",
     name: "5 Hamstrings + Abductors + Calves + Abs + Glutes",
     folder: "custom",
-    notes: "Rutina oficial sincronizada de Hevy (@raysantana) — 6 ejercicios, 18 series.",
+    notes: "Rutina oficial sincronizada de Hevy (@raysantana) — 5 ejercicios, 15 series.",
     exercises: [
       {
         exerciseId: "hevy-acb2751d",
@@ -2174,16 +2174,6 @@ export const DEFAULT_ROUTINES = [
           { type: "normal", weight: 30, reps: 8, rpe: 8 },
           { type: "normal", weight: 30, reps: 8, rpe: 8.5 },
           { type: "normal", weight: 30, reps: 8, rpe: 9 },
-        ],
-      },
-      {
-        exerciseId: "hevy-cda23948",
-        restSeconds: 45,
-        note: "Weight Ball 30",
-        sets: [
-          { type: "normal", weight: 0, reps: 8, rpe: 8 },
-          { type: "normal", weight: 0, reps: 8, rpe: 8.5 },
-          { type: "normal", weight: 0, reps: 8, rpe: 9 },
         ],
       },
       {
@@ -2222,7 +2212,7 @@ export const DEFAULT_ROUTINES = [
     id: "routine-hevy-c9Hs8il7QDL",
     name: "6 Abs",
     folder: "custom",
-    notes: "Rutina oficial sincronizada de Hevy (@raysantana) — 6 ejercicios, 18 series.",
+    notes: "Rutina oficial sincronizada de Hevy (@raysantana) — 7 ejercicios, 21 series.",
     exercises: [
       {
         exerciseId: "hevy-99d5f10e",
@@ -2282,6 +2272,16 @@ export const DEFAULT_ROUTINES = [
           { type: "normal", weight: 0, reps: 10, rpe: 8 },
           { type: "normal", weight: 0, reps: 10, rpe: 8.5 },
           { type: "normal", weight: 0, reps: 10, rpe: 9 },
+        ],
+      },
+      {
+        exerciseId: "hevy-cda23948",
+        restSeconds: 45,
+        note: "Weight Ball 30",
+        sets: [
+          { type: "normal", weight: 0, reps: 8, rpe: 8 },
+          { type: "normal", weight: 0, reps: 8, rpe: 8.5 },
+          { type: "normal", weight: 0, reps: 8, rpe: 9 },
         ],
       },
     ],

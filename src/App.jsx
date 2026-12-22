@@ -62,7 +62,7 @@ import AccountModal from './components/AccountModal';
 import './App.css';
 
 /* global __BUILD_TIMESTAMP__ */
-const FALLBACK_TIMESTAMP = '4:08 PM - 11/15/2026';
+const FALLBACK_TIMESTAMP = '1:29 PM - 12/22/2026';
 const BUILD_TIMESTAMP =
   typeof __BUILD_TIMESTAMP__ !== 'undefined'
     ? __BUILD_TIMESTAMP__
@@ -230,13 +230,133 @@ function loadUserRoutines(userKey) {
     return list;
   };
 
+  const applyGluteBridgeToAbsOnce = (list) => {
+    try {
+      const migKey = `alfa_gym_mig_glute_bridge_to_abs_v1_${userKey}`;
+      if (localStorage.getItem(migKey)) return list;
+
+      let absIdx = list.findIndex(
+        (r) => r && r.id === 'routine-hevy-c9Hs8il7QDL'
+      );
+      if (absIdx < 0) {
+        absIdx = list.findIndex(
+          (r) =>
+            r &&
+            /^\s*(\d+\s*[-.)]?\s*)?(abs|abdom|core)\b/i.test(
+              String(r.name || '')
+            )
+        );
+      }
+      if (absIdx < 0) {
+        localStorage.setItem(migKey, '1');
+        return list;
+      }
+
+      let movedExercise = null;
+      const updateHevyCountNote = (notes, exCount, setCount) =>
+        typeof notes === 'string' &&
+        /Rutina oficial sincronizada de Hevy.*—\s*\d+\s*ejercicios,\s*\d+\s*series\./.test(
+          notes
+        )
+          ? notes.replace(
+              /\d+\s*ejercicios,\s*\d+\s*series\./,
+              `${exCount} ejercicios, ${setCount} series.`
+            )
+          : notes;
+
+      const nextList = list.map((rt, idx) => {
+        if (!rt || !Array.isArray(rt.exercises) || idx === absIdx) return rt;
+        const foundIdx = rt.exercises.findIndex(
+          (ex) => ex && ex.exerciseId === 'hevy-cda23948'
+        );
+        if (foundIdx < 0) return rt;
+
+        if (!movedExercise) {
+          movedExercise = JSON.parse(JSON.stringify(rt.exercises[foundIdx]));
+        }
+        const remainingExercises = rt.exercises.filter(
+          (ex) => !ex || ex.exerciseId !== 'hevy-cda23948'
+        );
+        const totalSets = remainingExercises.reduce(
+          (acc, ex) => acc + (Array.isArray(ex?.sets) ? ex.sets.length : 0),
+          0
+        );
+        return {
+          ...rt,
+          notes: updateHevyCountNote(
+            rt.notes,
+            remainingExercises.length,
+            totalSets
+          ),
+          exercises: remainingExercises,
+        };
+      });
+
+      const targetAbs = nextList[absIdx];
+      const absExercises = Array.isArray(targetAbs.exercises)
+        ? [...targetAbs.exercises]
+        : [];
+      const alreadyInAbs = absExercises.some(
+        (ex) => ex && ex.exerciseId === 'hevy-cda23948'
+      );
+
+      if (!alreadyInAbs) {
+        const defaultAbs = DEFAULT_ROUTINES.find(
+          (dr) => dr.id === 'routine-hevy-c9Hs8il7QDL'
+        );
+        const defaultGluteBridge = defaultAbs?.exercises?.find(
+          (ex) => ex.exerciseId === 'hevy-cda23948'
+        );
+        const exerciseToAdd =
+          movedExercise ||
+          (defaultGluteBridge
+            ? JSON.parse(JSON.stringify(defaultGluteBridge))
+            : {
+                exerciseId: 'hevy-cda23948',
+                restSeconds: 45,
+                note: 'Weight Ball 30',
+                sets: [
+                  { type: 'normal', weight: 0, reps: 8, rpe: 8 },
+                  { type: 'normal', weight: 0, reps: 8, rpe: 8.5 },
+                  { type: 'normal', weight: 0, reps: 8, rpe: 9 },
+                ],
+              });
+        absExercises.push(exerciseToAdd);
+      }
+
+      const absTotalSets = absExercises.reduce(
+        (acc, ex) => acc + (Array.isArray(ex?.sets) ? ex.sets.length : 0),
+        0
+      );
+      nextList[absIdx] = {
+        ...targetAbs,
+        notes: updateHevyCountNote(
+          targetAbs.notes,
+          absExercises.length,
+          absTotalSets
+        ),
+        exercises: ensureExercisesUids(absExercises),
+      };
+
+      localStorage.setItem(
+        `alfa_gym_routines_${userKey}`,
+        JSON.stringify(nextList)
+      );
+      localStorage.setItem(migKey, '1');
+      return nextList;
+    } catch {
+      return list;
+    }
+  };
+
   try {
     const userSaved = localStorage.getItem(`alfa_gym_routines_${userKey}`);
     if (userSaved) {
       const parsed = JSON.parse(userSaved);
       if (Array.isArray(parsed) && parsed.length > 0) {
         const merged = mergeMissingHevyRoutines(parsed);
-        const finalList = applySmartSeedOnce(merged);
+        const migrated = applyGluteBridgeToAbsOnce(merged);
+        const finalList = applySmartSeedOnce(migrated);
         localStorage.setItem(
           `alfa_gym_routines_${userKey}`,
           JSON.stringify(finalList)
@@ -251,7 +371,8 @@ function loadUserRoutines(userKey) {
         const parsedLegacy = JSON.parse(legacy);
         if (Array.isArray(parsedLegacy) && parsedLegacy.length > 0) {
           const merged = mergeMissingHevyRoutines(parsedLegacy);
-          const finalList = applySmartSeedOnce(merged);
+          const migrated = applyGluteBridgeToAbsOnce(merged);
+          const finalList = applySmartSeedOnce(migrated);
           localStorage.setItem(
             `alfa_gym_routines_${userKey}`,
             JSON.stringify(finalList)
@@ -273,6 +394,7 @@ function loadUserRoutines(userKey) {
       `alfa_gym_routines_${userKey}`,
       JSON.stringify(finalFresh)
     );
+    localStorage.setItem(`alfa_gym_mig_glute_bridge_to_abs_v1_${userKey}`, '1');
   } catch {
     // ignore
   }
@@ -621,6 +743,7 @@ export default function App() {
         'alfa_gym_deleted_routines_',
         'alfa_gym_rest_timer_',
         'alfa_gym_cycle_seeded_v1_',
+        'alfa_gym_mig_glute_bridge_to_abs_v1_',
       ];
       for (const prefix of prefixes) {
         const val = localStorage.getItem(`${prefix}${oldKey}`);

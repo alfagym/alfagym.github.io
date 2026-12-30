@@ -344,6 +344,33 @@ export function rotateRoutinesOnComplete(
     return [...remaining, completedRt];
   }
 
+  // If the user skipped ahead and completed a routine that was NOT first in the queue,
+  // keep the up-next routine (index 0) in place and only rotate the completed routine
+  // to the back of its own category slots (e.g. Back swaps with Chest).
+  if (idx > 0) {
+    const sameCatIndices = [];
+    for (let i = 0; i < routines.length; i++) {
+      if (getRoutineCycleCategory(routines[i], exerciseMap) === completedCat) {
+        sameCatIndices.push(i);
+      }
+    }
+
+    if (sameCatIndices.length <= 1) {
+      return [...remaining, completedRt];
+    }
+
+    const rotatedCat = sameCatIndices
+      .map((slotIdx) => routines[slotIdx])
+      .filter((r) => r.id !== completedRoutineId);
+    rotatedCat.push(completedRt);
+
+    const nextRoutines = [...routines];
+    for (let k = 0; k < sameCatIndices.length; k++) {
+      nextRoutines[sameCatIndices[k]] = rotatedCat[k];
+    }
+    return nextRoutines;
+  }
+
   const buckets = { upper: [], abs: [], legs: [] };
   const isCustomSlot = new Array(remaining.length).fill(false);
 
